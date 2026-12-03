@@ -1,44 +1,116 @@
-import { sql } from "drizzle-orm"
-import { integer, sqliteTable, text, blob } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { integer, sqliteTable, text, index } from 'drizzle-orm/sqlite-core';
 
-export const test_templates = sqliteTable('test_templates', {
-	id: integer('id').primaryKey({ autoIncrement: true }).notNull(),
-	template_name: text('template_name').notNull(),
-	version: integer('version').default(1),
-	tasks: text('tasks', { mode: 'json' }).$type<template_task[]>().notNull(),
-	created_at: text('created_at').default(sql`(CURRENT_DATE)`),
-});
+// ---- Template file format (src/lib/data/templates/*.json) ----
 
-export const engagements = sqliteTable('engagements', {
-	id: integer('id').primaryKey({ autoIncrement: true }),
-	client_name: text('client_name').notNull(),
-	template_id: integer('template_id').notNull().references(() => test_templates.id),
-	created_at: text('created_at').default(sql`(CURRENT_DATE)`),
-	status: text('status').default('in_progress'),
-});
-
-export const task_instances = sqliteTable('task_instances', {
-	id: integer('id').primaryKey({ autoIncrement: true }),
-	engagement_id: integer('engagement_id').references(() => engagements.id),
-	task_id: text('task_id'),
-	parent_task_id: text('parent_task_id'),
-	title: text('title'),
-	// linked_note: text('linked_note'),
-	visible: integer('visible', { mode: 'boolean' }).default(true),
-});
-
-
-export type template_task = {
-	id: string;
+export type TemplateTask = {
 	name: string;
 	description?: string;
-	dependency?: string[];
-}
+};
 
-
-export type test_template = {
+export type TemplateSection = {
 	name: string;
-	version: string;
+	tasks: TemplateTask[];
+};
+
+export type TemplateFile = {
+	/** Unique key, e.g. "web". This is the test category. */
+	category: string;
+	/** Display name, e.g. "Web Application". */
+	name: string;
+	/** Bump to push template changes into the DB. Existing tests are not affected. */
+	version: number;
 	description?: string;
-	tasks: template_task[];
-}
+	sections: TemplateSection[];
+};
+
+// ---- Tables ----
+
+export const TASK_STATUSES = ['todo', 'done', 'na'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TEST_STATUSES = ['in_progress', 'complete'] as const;
+export type TestStatus = (typeof TEST_STATUSES)[number];
+
+/** One checklist per category, synced from the JSON files on startup. */
+export const templates = sqliteTable('templates', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	category: text('category').notNull().unique(),
+	name: text('name').notNull(),
+	description: text('description'),
+	version: integer('version').notNull().default(1),
+	sections: text('sections', { mode: 'json' }).$type<TemplateSection[]>().notNull(),
+	updated_at: text('updated_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
+});
+
+export const clients = sqliteTable('clients', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	name: text('name').notNull(),
+	notes: text('notes').notNull().default(''),
+	created_at: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
+});
+
+export const tests = sqliteTable(
+	'tests',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		client_id: integer('client_id')
+			.notNull()
+			.references(() => clients.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		category: text('category').notNull(),
+		template_version: integer('template_version'),
+		status: text('status', { enum: TEST_STATUSES }).notNull().default('in_progress'),
+		created_at: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
+	},
+	(t) => [index('tests_client_idx').on(t.client_id)]
+);
+
+/** Tasks are copied from the template when a test is created, so each test owns its list. */
+export const tasks = sqliteTable(
+	'tasks',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		test_id: integer('test_id')
+			.notNull()
+			.references(() => tests.id, { onDelete: 'cascade' }),
+		section: text('section').notNull(),
+		title: text('title').notNull(),
+		description: text('description').notNull().default(''),
+		status: text('status', { enum: TASK_STATUSES }).notNull().default('todo'),
+		notes: text('notes').notNull().default(''),
+		position: integer('position').notNull(),
+		custom: integer('custom', { mode: 'boolean' }).notNull().default(false)
+	},
+	(t) => [index('tasks_test_idx').on(t.test_id)]
+);
+
+export type Client = typeof clients.$inferSelect;
+export type Test = typeof tests.$inferSelect;
+export type Task = typeof tasks.$inferSelect;
+export type Template = typeof templates.$inferSelect;
+
+/** Per-test reference info: scope entries and credentials. */
+export const INFO_KINDS = ['scope', 'credential'] as const;
+export type InfoKind = (typeof INFO_KINDS)[number];
+
+export const test_info = sqliteTable(
+	'test_info',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		test_id: integer('test_id')
+			.notNull()
+			.references(() => tests.id, { onDelete: 'cascade' }),
+		kind: text('kind', { enum: INFO_KINDS }).notNull(),
+		/** scope: url/domain/ip · credential: username */
+		value: text('value').notNull(),
+		/** credential password (empty for other kinds) */
+		secret: text('secret').notNull().default(''),
+		/** free text: role, environment, description */
+		note: text('note').notNull().default(''),
+		created_at: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
+	},
+	(t) => [index('test_info_test_idx').on(t.test_id)]
+);
+
+export type TestInfo = typeof test_info.$inferSelect;

@@ -1,0 +1,75 @@
+{
+	"category": "internal",
+	"name": "Internal Network",
+	"version": 1,
+	"description": "Internal Network checklist. Edit this file to add your own tasks, then bump version.",
+	"sections": [
+		{
+			"name": "Scoping",
+			"tasks": [
+				{
+					"name": "Confirm scope and rules of engagement"
+				},
+				{
+					"name": "Confirm test accounts / access"
+				}
+			]
+		},
+		{
+			"name": "Discovery",
+			"tasks": [
+				{
+					"name": "Discovery review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Service Review",
+			"tasks": [
+				{
+					"name": "Service Review review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Directory Review",
+			"tasks": [
+				{
+					"name": "Directory Review review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Segmentation",
+			"tasks": [
+				{
+					"name": "Segmentation review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Validation",
+			"tasks": [
+				{
+					"name": "Validation review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Wrap-up",
+			"tasks": [
+				{
+					"name": "Evidence captured for every finding"
+				},
+				{
+					"name": "Clean up test data and accounts"
+				}
+			]
+		}
+	]
+}

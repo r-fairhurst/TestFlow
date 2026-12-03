@@ -1,0 +1,84 @@
+{
+	"category": "api",
+	"name": "API",
+	"version": 1,
+	"description": "API checklist. Edit this file to add your own tasks, then bump version.",
+	"sections": [
+		{
+			"name": "Scoping",
+			"tasks": [
+				{
+					"name": "Confirm scope and rules of engagement"
+				},
+				{
+					"name": "Confirm test accounts / access"
+				}
+			]
+		},
+		{
+			"name": "Discovery",
+			"tasks": [
+				{
+					"name": "Discovery review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Authentication",
+			"tasks": [
+				{
+					"name": "Authentication review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Authorization",
+			"tasks": [
+				{
+					"name": "Authorization review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Input Handling",
+			"tasks": [
+				{
+					"name": "Input Handling review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Rate Limiting",
+			"tasks": [
+				{
+					"name": "Rate Limiting review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Configuration",
+			"tasks": [
+				{
+					"name": "Configuration review",
+					"description": "Replace with your own checks."
+				}
+			]
+		},
+		{
+			"name": "Wrap-up",
+			"tasks": [
+				{
+					"name": "Evidence captured for every finding"
+				},
+				{
+					"name": "Clean up test data and accounts"
+				}
+			]
+		}
+	]
+}
