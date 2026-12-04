@@ -1,68 +1,105 @@
 # TestFlow
-A conditional checklist app for pentest engagements — tasks branch based on your findings, with each step linked to md notes, also this might be useless for anyone who doesn't have my exact notes (aka everyone) 
 
-# Svelte library
+A conditional checklist app for pentest engagements. Tasks branch based on your findings, and each step links to markdown notes. Fair warning: it's probably not much use to anyone who doesn't have my exact notes (so, everyone).
 
-Everything you need to build a Svelte library, powered by [`sv`](https://npmjs.com/package/sv).
+It's a SvelteKit app with a local SQLite database (Drizzle ORM + better-sqlite3), styled with Tailwind. It's meant to run locally on your own machine.
 
-Read more about creating a library [in the docs](https://svelte.dev/docs/kit/packaging).
+## Requirements
 
-## Creating a project
+- Node.js 22.12+ (or 20.19+), as required by Vite 8
+- npm
+- A C/C++ toolchain, in case `better-sqlite3` has no prebuilt binary for your platform
 
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project in the current directory
-npx sv create
-
-# create a new project in my-app
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
+## Getting started
 
 ```sh
-# recreate this project
-npx sv@0.17.0 create --template library --types ts --add drizzle="database:sqlite+sqlite:better-sqlite3" tailwindcss="plugins:none" --install npm ./
-```
+# 1. Install dependencies
+npm install
 
-## Developing
+# 2. Create your env file
+cp .env.example .env
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+# 3. Create the database tables (makes local.db)
+npm run db:push
 
-```sh
+# 4. Start the dev server
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-Everything inside `src/lib` is part of your library, everything inside `src/routes` can be used as a showcase or preview app.
+Open http://localhost:5173 and log in with the password `testflow`. You can change it in `.env`; see below.
 
-## Building
+The checklist templates load into the database automatically when the server starts.
 
-To build your library:
+## Configuration
+
+Settings live in `.env`:
+
+| Variable            | Default    | What it does                                     |
+| ------------------- | ---------- | ------------------------------------------------ |
+| `DATABASE_URL`      | `local.db` | Path to the SQLite database file (required)      |
+| `TESTFLOW_PASSWORD` | `testflow` | Master password for the login page               |
+
+The password gate is a convenience for local use, not real security, so don't expose the app to the internet. Sessions expire after 30 minutes idle or 9 hours total. Changing the password logs everyone out.
+
+## Checklist templates
+
+Templates are JSON files in [src/lib/data/templates/](src/lib/data/templates/), one per test category (`web`, `api`, `internal`, `external`, `desktop`):
+
+```json
+{
+	"category": "web",
+	"name": "Web Application",
+	"version": 1,
+	"description": "Optional",
+	"sections": [
+		{
+			"name": "Recon",
+			"tasks": [{ "name": "Task title", "description": "Optional details" }]
+		}
+	]
+}
+```
+
+To change a template, edit the file and **bump `version`**. On the next server start the database copy updates. Tests you've already created keep the checklist they started with. To add a category, add a new JSON file with a unique `category`.
+
+## Database
 
 ```sh
-npm pack
+npm run db:push      # Apply schema.ts to the database
+npm run db:studio    # Browse the data in Drizzle Studio
+npm run db:generate  # Generate SQL migration files from schema changes
+npm run db:migrate   # Run generated migrations
 ```
 
-To create a production version of your showcase app:
+The schema is in [src/lib/server/db/schema.ts](src/lib/server/db/schema.ts). After changing it, run `npm run db:push` again. To start fresh, stop the server and delete `local.db`, `local.db-shm` and `local.db-wal`, then run `db:push`.
+
+## Other scripts
 
 ```sh
-npm run build
+npm run check     # Type-check the project
+npm run build     # Production build
+npm run preview   # Serve the production build locally
 ```
 
-You can preview the production build with `npm run preview`.
+## Project layout
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
-
-## Publishing
-
-Go into the `package.json` and give your package the desired name through the `"name"` option. Also consider adding a `"license"` field and point it to a `LICENSE` file which you can create from a template (one popular option is the [MIT license](https://opensource.org/license/mit/)).
-
-To publish your library to [npm](https://www.npmjs.com):
-
-```sh
-npm publish
 ```
+src/
+  hooks.server.ts         Login check on every request
+  lib/
+    components/           Shared UI components
+    data/templates/       Checklist template JSON files
+    server/
+      auth.ts             Password + session cookie handling
+      db/                 Drizzle schema and connection
+      templates.ts        Template sync and creating tests
+  routes/
+    login/                Login page
+    clients/[id]/         A client and its tests
+    tests/[id]/           A test's checklist
+    templates/            Browse the templates
+```
+
+## License
+
+See [LICENSE](LICENSE).
