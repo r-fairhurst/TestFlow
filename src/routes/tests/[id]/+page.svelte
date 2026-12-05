@@ -5,6 +5,7 @@
 	import Progress from '$lib/components/Progress.svelte';
 	import InfoPanel from '$lib/components/InfoPanel.svelte';
 	import NotesPanel from '$lib/components/NotesPanel.svelte';
+	import AuthPanel from '$lib/components/AuthPanel.svelte';
 	import { keep, confirmFirst } from '$lib/forms.js';
 	import type { Task } from '$lib/server/db/schema.js';
 
@@ -34,8 +35,8 @@
 
 	const complete = $derived(data.test.status === 'complete');
 
-	type View = 'checklist' | 'scope' | 'credential' | 'variable' | 'notes';
-	const VIEWS: View[] = ['checklist', 'scope', 'credential', 'variable', 'notes'];
+	type View = 'checklist' | 'scope' | 'credential' | 'variable' | 'auth' | 'notes';
+	const VIEWS: View[] = ['checklist', 'scope', 'credential', 'variable', 'auth', 'notes'];
 	// Kept in the URL (?view=scope) so it survives form posts, reloads and re-login.
 	const view = $derived.by<View>(() => {
 		const v = page.url.searchParams.get('view') as View;
@@ -95,6 +96,9 @@
 		<a class="item" class:active={view === 'variable'} href={viewHref('variable')} data-sveltekit-noscroll>
 			variables <span class="dim">{infoOf('variable').length}</span>
 		</a>
+		<a class="item" class:active={view === 'auth'} href={viewHref('auth')} data-sveltekit-noscroll>
+			auth <span class="dim">{infoOf('auth').length}</span>
+		</a>
 		<a class="item" class:active={view === 'notes'} href={viewHref('notes')} data-sveltekit-noscroll>
 			notes <span class="dim">{notedCount + (data.test.notes.trim() ? 1 : 0)}</span>
 		</a>
@@ -104,6 +108,9 @@
 <div class="content">
 {#if view === 'notes'}
 	<NotesPanel notes={data.test.notes} tasks={data.tasks} />
+{:else if view === 'auth'}
+	<AuthPanel items={infoOf('auth')} creds={infoOf('credential')} />
+	{#if form?.infoError}<p class="error">{form.infoError}</p>{/if}
 {:else if view !== 'checklist'}
 	<InfoPanel kind={view} items={infoOf(view)} creds={infoOf('credential')} />
 	{#if form?.infoError}<p class="error">{form.infoError}</p>{/if}

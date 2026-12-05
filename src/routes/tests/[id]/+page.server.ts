@@ -10,7 +10,7 @@ import {
 	type InfoKind
 } from '$lib/server/db/schema.js';
 import { nextTaskPosition } from '$lib/server/templates.js';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { intField, textField } from '$lib/forms.js';
 import type { Actions, PageServerLoad } from './$types.js';
@@ -29,6 +29,9 @@ function getTest(id: string) {
 /** Only touch tasks that belong to this test. */
 const ownTask = (testId: number, taskId: number) =>
 	and(eq(tasks.id, taskId), eq(tasks.test_id, testId));
+
+/** Kinds that can be assigned a user from the credentials list. */
+const USER_KINDS: InfoKind[] = ['variable', 'auth'];
 
 /** A credential id is only accepted if it belongs to this test. */
 function ownCred(testId: number, credId: number | null): number | null {
@@ -125,8 +128,8 @@ export const actions: Actions = {
 		const note = textField(data, 'note');
 		const secret = kind === 'credential' ? String(data.get('secret') ?? '') : '';
 		if (kind === 'variable' && !note) return fail(400, { infoError: 'Variable name is required' });
-		const user_id = kind === 'variable' ? ownCred(test.id, intField(data, 'user_id')) : null;
-		// Scope accepts one entry per line; credentials and variables are a single entry.
+		const user_id = USER_KINDS.includes(kind) ? ownCred(test.id, intField(data, 'user_id')) : null;
+		// Scope accepts one entry per line; everything else is a single entry.
 		const values =
 			kind === 'scope'
 				? String(data.get('value') ?? '')
@@ -147,7 +150,22 @@ export const actions: Actions = {
 		if (!id) return fail(400);
 		db.update(test_info)
 			.set({ user_id: ownCred(test.id, intField(data, 'user_id')) })
-			.where(and(eq(test_info.id, id), eq(test_info.test_id, test.id), eq(test_info.kind, 'variable')))
+			.where(
+				and(eq(test_info.id, id), eq(test_info.test_id, test.id), inArray(test_info.kind, USER_KINDS))
+			)
+			.run();
+	},
+
+	/** Replace an auth value (e.g. a refreshed token), keeping its label and user. */
+	setInfoValue: async ({ params, request }) => {
+		const { test } = getTest(params.id);
+		const data = await request.formData();
+		const id = intField(data, 'id');
+		const value = textField(data, 'value');
+		if (!id || !value) return fail(400, { infoError: 'Value is required' });
+		db.update(test_info)
+			.set({ value })
+			.where(and(eq(test_info.id, id), eq(test_info.test_id, test.id), eq(test_info.kind, 'auth')))
 			.run();
 	},
 

@@ -92,8 +92,8 @@ export type Test = typeof tests.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Template = typeof templates.$inferSelect;
 
-/** Per-test reference info: scope entries, credentials and variables. */
-export const INFO_KINDS = ['scope', 'credential', 'variable'] as const;
+/** Per-test reference info: scope entries, credentials, variables and auth tokens/cookies. */
+export const INFO_KINDS = ['scope', 'credential', 'variable', 'auth'] as const;
 export type InfoKind = (typeof INFO_KINDS)[number];
 
 export const test_info = sqliteTable(
@@ -104,13 +104,13 @@ export const test_info = sqliteTable(
 			.notNull()
 			.references(() => tests.id, { onDelete: 'cascade' }),
 		kind: text('kind', { enum: INFO_KINDS }).notNull(),
-		/** scope: url/domain/ip · credential: username · variable: value */
+		/** scope: url/domain/ip · credential: username · variable: value · auth: token/cookie/header */
 		value: text('value').notNull(),
 		/** credential password (empty for other kinds) */
 		secret: text('secret').notNull().default(''),
-		/** free text: role, environment, description · variable: name */
+		/** free text: role, environment, description · variable: name · auth: label */
 		note: text('note').notNull().default(''),
-		/** variable: the credential (test_info row) it belongs to, if any */
+		/** variable/auth: the credential (test_info row) it belongs to, if any */
 		user_id: integer('user_id').references((): AnySQLiteColumn => test_info.id, {
 			onDelete: 'set null'
 		}),

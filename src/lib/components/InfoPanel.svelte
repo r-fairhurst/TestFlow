@@ -26,7 +26,8 @@
 	const placeholders: Record<InfoKind, string> = {
 		scope: 'one per line: https://app.example.com, example.com, 10.0.0.0/24',
 		credential: '',
-		variable: ''
+		variable: '',
+		auth: ''
 	};
 </script>
 
