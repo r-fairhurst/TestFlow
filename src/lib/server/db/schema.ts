@@ -114,6 +114,10 @@ export const test_info = sqliteTable(
 		user_id: integer('user_id').references((): AnySQLiteColumn => test_info.id, {
 			onDelete: 'set null'
 		}),
+		/** credential: the scope entry (test_info row) it is for, if any */
+		scope_id: integer('scope_id').references((): AnySQLiteColumn => test_info.id, {
+			onDelete: 'set null'
+		}),
 		created_at: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
 	},
 	(t) => [index('test_info_test_idx').on(t.test_id)]

@@ -112,7 +112,7 @@
 	<AuthPanel items={infoOf('auth')} creds={infoOf('credential')} />
 	{#if form?.infoError}<p class="error">{form.infoError}</p>{/if}
 {:else if view !== 'checklist'}
-	<InfoPanel kind={view} items={infoOf(view)} creds={infoOf('credential')} />
+	<InfoPanel kind={view} items={infoOf(view)} creds={infoOf('credential')} scopes={infoOf('scope')} />
 	{#if form?.infoError}<p class="error">{form.infoError}</p>{/if}
 {:else}
 <div class="bar">

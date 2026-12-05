@@ -5,7 +5,12 @@
 	import { confirmFirst, keep } from '$lib/forms.js';
 	import type { InfoKind, TestInfo } from '$lib/server/db/schema.js';
 
-	let { kind, items, creds = [] }: { kind: InfoKind; items: TestInfo[]; creds?: TestInfo[] } = $props();
+	let {
+		kind,
+		items,
+		creds = [],
+		scopes = []
+	}: { kind: InfoKind; items: TestInfo[]; creds?: TestInfo[]; scopes?: TestInfo[] } = $props();
 
 	let revealed = $state<Record<number, boolean>>({});
 	let revealAll = $state(false);
@@ -54,7 +59,7 @@
 			<thead>
 				<tr>
 					{#if isCred}
-						<th>Role / label</th><th>Username</th><th>Password</th>
+						<th>Role / label</th><th>Username</th><th>Password</th><th>Scope</th>
 					{:else if isVar}
 						<th>Name</th><th>Value</th><th>User</th>
 					{:else}
@@ -83,6 +88,22 @@
 									</button>
 									<CopyButton text={i.secret} />
 								</div>
+							</td>
+							<td class="user">
+								<form method="POST" action="?/setInfoScope&view={kind}" use:enhance={keep}>
+									<input type="hidden" name="id" value={i.id} />
+									<select
+										name="scope_id"
+										value={i.scope_id ?? ''}
+										onchange={(e) => e.currentTarget.form?.requestSubmit()}
+										aria-label="Scope"
+									>
+										<option value="">—</option>
+										{#each scopes as sc (sc.id)}
+											<option value={sc.id}>{sc.value}</option>
+										{/each}
+									</select>
+								</form>
 							</td>
 						{:else if isVar}
 							<td>
@@ -143,6 +164,12 @@
 			<input name="note" placeholder="role / label" autocomplete="off" />
 			<input name="value" placeholder="username" autocomplete="off" required />
 			<input name="secret" placeholder="password" autocomplete="off" />
+			<select name="scope_id" aria-label="Scope">
+				<option value="">no scope</option>
+				{#each scopes as sc (sc.id)}
+					<option value={sc.id}>{sc.value}</option>
+				{/each}
+			</select>
 		{:else if isVar}
 			<input name="note" placeholder="name" autocomplete="off" required />
 			<input name="value" placeholder="value" autocomplete="off" required />
@@ -212,6 +239,8 @@
 	}
 	.user select {
 		width: 100%;
+		max-width: 260px;
+		text-overflow: ellipsis;
 	}
 	.add {
 		display: flex;

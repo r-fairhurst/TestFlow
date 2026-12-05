@@ -33,16 +33,18 @@ const ownTask = (testId: number, taskId: number) =>
 /** Kinds that can be assigned a user from the credentials list. */
 const USER_KINDS: InfoKind[] = ['variable', 'auth'];
 
-/** A credential id is only accepted if it belongs to this test. */
-function ownCred(testId: number, credId: number | null): number | null {
-	if (!credId) return null;
+/** A linked info id is only accepted if it is of the right kind and belongs to this test. */
+function ownInfo(testId: number, infoId: number | null, kind: InfoKind): number | null {
+	if (!infoId) return null;
 	const row = db
 		.select({ id: test_info.id })
 		.from(test_info)
-		.where(and(eq(test_info.id, credId), eq(test_info.test_id, testId), eq(test_info.kind, 'credential')))
+		.where(and(eq(test_info.id, infoId), eq(test_info.test_id, testId), eq(test_info.kind, kind)))
 		.get();
 	return row?.id ?? null;
 }
+const ownCred = (testId: number, id: number | null) => ownInfo(testId, id, 'credential');
+const ownScope = (testId: number, id: number | null) => ownInfo(testId, id, 'scope');
 
 export const load: PageServerLoad = ({ params }) => {
 	const { test, client } = getTest(params.id);
@@ -129,6 +131,7 @@ export const actions: Actions = {
 		const secret = kind === 'credential' ? String(data.get('secret') ?? '') : '';
 		if (kind === 'variable' && !note) return fail(400, { infoError: 'Variable name is required' });
 		const user_id = USER_KINDS.includes(kind) ? ownCred(test.id, intField(data, 'user_id')) : null;
+		const scope_id = kind === 'credential' ? ownScope(test.id, intField(data, 'scope_id')) : null;
 		// Scope accepts one entry per line; everything else is a single entry.
 		const values =
 			kind === 'scope'
@@ -138,7 +141,7 @@ export const actions: Actions = {
 				: [textField(data, 'value')];
 		const rows = values
 			.filter(Boolean)
-			.map((value) => ({ test_id: test.id, kind, value, secret, note, user_id }));
+			.map((value) => ({ test_id: test.id, kind, value, secret, note, user_id, scope_id }));
 		if (!rows.length) return fail(400, { infoError: 'Nothing to add' });
 		db.insert(test_info).values(rows).run();
 	},
@@ -153,6 +156,17 @@ export const actions: Actions = {
 			.where(
 				and(eq(test_info.id, id), eq(test_info.test_id, test.id), inArray(test_info.kind, USER_KINDS))
 			)
+			.run();
+	},
+
+	setInfoScope: async ({ params, request }) => {
+		const { test } = getTest(params.id);
+		const data = await request.formData();
+		const id = intField(data, 'id');
+		if (!id) return fail(400);
+		db.update(test_info)
+			.set({ scope_id: ownScope(test.id, intField(data, 'scope_id')) })
+			.where(and(eq(test_info.id, id), eq(test_info.test_id, test.id), eq(test_info.kind, 'credential')))
 			.run();
 	},
 
@@ -173,10 +187,14 @@ export const actions: Actions = {
 		const { test } = getTest(params.id);
 		const id = intField(await request.formData(), 'id');
 		if (!id) return fail(400);
-		// Unassign variables from a deleted credential (the FK isn't guaranteed on older DBs).
+		// Unlink anything pointing at the deleted row (the FK isn't guaranteed on older DBs).
 		db.update(test_info)
 			.set({ user_id: null })
 			.where(and(eq(test_info.user_id, id), eq(test_info.test_id, test.id)))
+			.run();
+		db.update(test_info)
+			.set({ scope_id: null })
+			.where(and(eq(test_info.scope_id, id), eq(test_info.test_id, test.id)))
 			.run();
 		db.delete(test_info)
 			.where(and(eq(test_info.id, id), eq(test_info.test_id, test.id)))

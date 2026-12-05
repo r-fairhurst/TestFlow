@@ -1,6 +1,6 @@
 # TestFlow
 
-A conditional checklist app for pentest engagements. Tasks branch based on your findings, and each step links to markdown notes. Fair warning: it's probably not much use to anyone who doesn't have my exact notes (so, everyone).
+A web app for pentest engagements. You can create clients and each client has as many "tests" as needed, I have inlcuded a few examples of what the JSON formatting is like for these tests, each test has its own checklist, scope, creds, variables, auth, and notes. Fair warning: it's probably not much use to anyone who doesn't have my exact notes. I will not be including my full JSON checklists for testing as some of its confidential per my job. 
 
 It's a SvelteKit app with a local SQLite database (Drizzle ORM + better-sqlite3), styled with Tailwind. It's meant to run locally on your own machine.
 

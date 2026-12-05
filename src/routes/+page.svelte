@@ -7,7 +7,7 @@
 </script>
 
 <div class="head">
-	<h1>Clients</h1>
+	<h1>clients</h1>
 	<form method="POST" action="?/create" use:enhance class="new">
 		<input name="name" placeholder="new client name" autocomplete="off" required />
 		<Button type="submit" variant="primary">add client</Button>
@@ -17,7 +17,7 @@
 
 {#if data.active.length}
 	<section>
-		<h2>In progress</h2>
+		<h2>in progress</h2>
 		<div class="panel">
 			<table>
 				<tbody>
