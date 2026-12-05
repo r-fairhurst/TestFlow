@@ -2,26 +2,31 @@
 	import { enhance } from '$app/forms';
 	import Button from './Button.svelte';
 	import CopyButton from './CopyButton.svelte';
-	import { confirmFirst } from '$lib/forms.js';
+	import { confirmFirst, keep } from '$lib/forms.js';
 	import type { InfoKind, TestInfo } from '$lib/server/db/schema.js';
 
-	let { kind, items }: { kind: InfoKind; items: TestInfo[] } = $props();
+	let { kind, items, creds = [] }: { kind: InfoKind; items: TestInfo[]; creds?: TestInfo[] } = $props();
 
 	let revealed = $state<Record<number, boolean>>({});
 	let revealAll = $state(false);
 
 	const isCred = $derived(kind === 'credential');
+	const isVar = $derived(kind === 'variable');
+	const credLabel = (c: TestInfo) => (c.note ? `${c.value} (${c.note})` : c.value);
 	const isUrl = (v: string) => /^https?:\/\//i.test(v);
 
 	const copyAll = $derived(
 		isCred
 			? items.map((i) => `${i.value}:${i.secret}`).join('\n')
-			: items.map((i) => i.value).join('\n')
+			: isVar
+				? items.map((i) => `${i.note}=${i.value}`).join('\n')
+				: items.map((i) => i.value).join('\n')
 	);
 
 	const placeholders: Record<InfoKind, string> = {
 		scope: 'one per line: https://app.example.com, example.com, 10.0.0.0/24',
-		credential: ''
+		credential: '',
+		variable: ''
 	};
 </script>
 
@@ -35,7 +40,10 @@
 				</button>
 			{/if}
 			{#if items.length}
-				<CopyButton text={copyAll} label={isCred ? 'copy all user:pass' : 'copy all'} />
+				<CopyButton
+					text={copyAll}
+					label={isCred ? 'copy all user:pass' : isVar ? 'copy all name=value' : 'copy all'}
+				/>
 			{/if}
 		</div>
 	</div>
@@ -46,6 +54,8 @@
 				<tr>
 					{#if isCred}
 						<th>Role / label</th><th>Username</th><th>Password</th>
+					{:else if isVar}
+						<th>Name</th><th>Value</th><th>User</th>
 					{:else}
 						<th>Target</th><th>Note</th>
 					{/if}
@@ -73,6 +83,28 @@
 									<CopyButton text={i.secret} />
 								</div>
 							</td>
+						{:else if isVar}
+							<td>
+								<div class="cell"><span class="val name">{i.note}</span><CopyButton text={i.note} /></div>
+							</td>
+							<td>
+								<div class="cell"><span class="val">{i.value}</span><CopyButton text={i.value} /></div>
+							</td>
+							<td class="user">
+								<form method="POST" action="?/setInfoUser&view={kind}" use:enhance={keep}>
+									<input type="hidden" name="id" value={i.id} />
+									<select
+										name="user_id"
+										value={i.user_id ?? ''}
+										onchange={(e) => e.currentTarget.form?.requestSubmit()}
+									>
+										<option value="">—</option>
+										{#each creds as c (c.id)}
+											<option value={c.id}>{credLabel(c)}</option>
+										{/each}
+									</select>
+								</form>
+							</td>
 						{:else}
 							<td>
 								<div class="cell">
@@ -87,7 +119,11 @@
 							<td class="muted">{i.note}</td>
 						{/if}
 						<td class="del">
-							<form method="POST" action="?/deleteInfo&view={kind}" use:enhance={confirmFirst(`Remove ${i.value}?`)}>
+							<form
+								method="POST"
+								action="?/deleteInfo&view={kind}"
+								use:enhance={confirmFirst(`Remove ${isVar ? i.note : i.value}?`)}
+							>
 								<input type="hidden" name="id" value={i.id} />
 								<Button type="submit" variant="ghost" aria-label="Remove">×</Button>
 							</form>
@@ -106,6 +142,15 @@
 			<input name="note" placeholder="role / label" autocomplete="off" />
 			<input name="value" placeholder="username" autocomplete="off" required />
 			<input name="secret" placeholder="password" autocomplete="off" />
+		{:else if isVar}
+			<input name="note" placeholder="name" autocomplete="off" required />
+			<input name="value" placeholder="value" autocomplete="off" required />
+			<select name="user_id">
+				<option value="">no user</option>
+				{#each creds as c (c.id)}
+					<option value={c.id}>{credLabel(c)}</option>
+				{/each}
+			</select>
 		{:else}
 			<textarea name="value" rows="2" placeholder={placeholders[kind]} required></textarea>
 			<input name="note" placeholder="note (optional, applies to all)" autocomplete="off" />
@@ -160,6 +205,12 @@
 	}
 	.del {
 		width: 1%;
+	}
+	.name {
+		font-weight: 600;
+	}
+	.user select {
+		width: 100%;
 	}
 	.add {
 		display: flex;

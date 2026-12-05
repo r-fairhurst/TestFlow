@@ -4,6 +4,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import Progress from '$lib/components/Progress.svelte';
 	import InfoPanel from '$lib/components/InfoPanel.svelte';
+	import NotesPanel from '$lib/components/NotesPanel.svelte';
 	import { keep, confirmFirst } from '$lib/forms.js';
 	import type { Task } from '$lib/server/db/schema.js';
 
@@ -33,8 +34,8 @@
 
 	const complete = $derived(data.test.status === 'complete');
 
-	type View = 'checklist' | 'scope' | 'credential';
-	const VIEWS: View[] = ['checklist', 'scope', 'credential'];
+	type View = 'checklist' | 'scope' | 'credential' | 'variable' | 'notes';
+	const VIEWS: View[] = ['checklist', 'scope', 'credential', 'variable', 'notes'];
 	// Kept in the URL (?view=scope) so it survives form posts, reloads and re-login.
 	const view = $derived.by<View>(() => {
 		const v = page.url.searchParams.get('view') as View;
@@ -42,6 +43,7 @@
 	});
 	const viewHref = (v: View) => (v === 'checklist' ? page.url.pathname : `?view=${v}`);
 	const infoOf = (kind: View) => data.info.filter((i) => i.kind === kind);
+	const notedCount = $derived(data.tasks.filter((t) => t.notes.trim()).length);
 </script>
 
 <svelte:head><title>{data.test.name} · testflow</title></svelte:head>
@@ -90,12 +92,20 @@
 		<a class="item" class:active={view === 'credential'} href={viewHref('credential')} data-sveltekit-noscroll>
 			creds <span class="dim">{infoOf('credential').length}</span>
 		</a>
+		<a class="item" class:active={view === 'variable'} href={viewHref('variable')} data-sveltekit-noscroll>
+			variables <span class="dim">{infoOf('variable').length}</span>
+		</a>
+		<a class="item" class:active={view === 'notes'} href={viewHref('notes')} data-sveltekit-noscroll>
+			notes <span class="dim">{notedCount + (data.test.notes.trim() ? 1 : 0)}</span>
+		</a>
 	</nav>
 </aside>
 
 <div class="content">
-{#if view !== 'checklist'}
-	<InfoPanel kind={view} items={infoOf(view)} />
+{#if view === 'notes'}
+	<NotesPanel notes={data.test.notes} tasks={data.tasks} />
+{:else if view !== 'checklist'}
+	<InfoPanel kind={view} items={infoOf(view)} creds={infoOf('credential')} />
 	{#if form?.infoError}<p class="error">{form.infoError}</p>{/if}
 {:else}
 <div class="bar">
@@ -116,7 +126,7 @@
 			</summary>
 			<ul>
 				{#each s.shown as t (t.id)}
-					<li class:done={t.status === 'done'} class:na={t.status === 'na'}>
+					<li id="task-{t.id}" class:done={t.status === 'done'} class:na={t.status === 'na'}>
 						<form method="POST" action="?/setStatus" use:enhance={keep}>
 							<input type="hidden" name="id" value={t.id} />
 							<button
@@ -265,8 +275,13 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.section {
+	.section,
+	li {
 		scroll-margin-top: 16px;
+	}
+	li:target {
+		background: var(--surface-hover);
+		box-shadow: inset 2px 0 0 var(--accent-color);
 	}
 
 	.bar {

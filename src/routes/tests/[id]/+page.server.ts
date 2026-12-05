@@ -30,6 +30,17 @@ function getTest(id: string) {
 const ownTask = (testId: number, taskId: number) =>
 	and(eq(tasks.id, taskId), eq(tasks.test_id, testId));
 
+/** A credential id is only accepted if it belongs to this test. */
+function ownCred(testId: number, credId: number | null): number | null {
+	if (!credId) return null;
+	const row = db
+		.select({ id: test_info.id })
+		.from(test_info)
+		.where(and(eq(test_info.id, credId), eq(test_info.test_id, testId), eq(test_info.kind, 'credential')))
+		.get();
+	return row?.id ?? null;
+}
+
 export const load: PageServerLoad = ({ params }) => {
 	const { test, client } = getTest(params.id);
 	const taskRows = db
@@ -93,6 +104,12 @@ export const actions: Actions = {
 		db.delete(tasks).where(ownTask(test.id, id)).run();
 	},
 
+	saveTestNotes: async ({ params, request }) => {
+		const { test } = getTest(params.id);
+		const notes = String((await request.formData()).get('notes') ?? '');
+		db.update(tests).set({ notes }).where(eq(tests.id, test.id)).run();
+	},
+
 	setTestStatus: async ({ params, request }) => {
 		const { test } = getTest(params.id);
 		const status = textField(await request.formData(), 'status');
@@ -107,22 +124,42 @@ export const actions: Actions = {
 		if (!INFO_KINDS.includes(kind)) return fail(400);
 		const note = textField(data, 'note');
 		const secret = kind === 'credential' ? String(data.get('secret') ?? '') : '';
-		// Scope accepts one entry per line; credentials are a single entry.
+		if (kind === 'variable' && !note) return fail(400, { infoError: 'Variable name is required' });
+		const user_id = kind === 'variable' ? ownCred(test.id, intField(data, 'user_id')) : null;
+		// Scope accepts one entry per line; credentials and variables are a single entry.
 		const values =
-			kind === 'credential'
-				? [textField(data, 'value')]
-				: String(data.get('value') ?? '')
+			kind === 'scope'
+				? String(data.get('value') ?? '')
 						.split(/\r?\n/)
-						.map((v) => v.trim());
-		const rows = values.filter(Boolean).map((value) => ({ test_id: test.id, kind, value, secret, note }));
+						.map((v) => v.trim())
+				: [textField(data, 'value')];
+		const rows = values
+			.filter(Boolean)
+			.map((value) => ({ test_id: test.id, kind, value, secret, note, user_id }));
 		if (!rows.length) return fail(400, { infoError: 'Nothing to add' });
 		db.insert(test_info).values(rows).run();
+	},
+
+	setInfoUser: async ({ params, request }) => {
+		const { test } = getTest(params.id);
+		const data = await request.formData();
+		const id = intField(data, 'id');
+		if (!id) return fail(400);
+		db.update(test_info)
+			.set({ user_id: ownCred(test.id, intField(data, 'user_id')) })
+			.where(and(eq(test_info.id, id), eq(test_info.test_id, test.id), eq(test_info.kind, 'variable')))
+			.run();
 	},
 
 	deleteInfo: async ({ params, request }) => {
 		const { test } = getTest(params.id);
 		const id = intField(await request.formData(), 'id');
 		if (!id) return fail(400);
+		// Unassign variables from a deleted credential (the FK isn't guaranteed on older DBs).
+		db.update(test_info)
+			.set({ user_id: null })
+			.where(and(eq(test_info.user_id, id), eq(test_info.test_id, test.id)))
+			.run();
 		db.delete(test_info)
 			.where(and(eq(test_info.id, id), eq(test_info.test_id, test.id)))
 			.run();

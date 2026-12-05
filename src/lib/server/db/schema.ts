@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, sqliteTable, text, index } from 'drizzle-orm/sqlite-core';
+import { integer, sqliteTable, text, index, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 // ---- Template file format (src/lib/data/templates/*.json) ----
 
@@ -61,6 +61,8 @@ export const tests = sqliteTable(
 		category: text('category').notNull(),
 		template_version: integer('template_version'),
 		status: text('status', { enum: TEST_STATUSES }).notNull().default('in_progress'),
+		/** General notes for the test, not tied to a task. */
+		notes: text('notes').notNull().default(''),
 		created_at: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
 	},
 	(t) => [index('tests_client_idx').on(t.client_id)]
@@ -90,8 +92,8 @@ export type Test = typeof tests.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type Template = typeof templates.$inferSelect;
 
-/** Per-test reference info: scope entries and credentials. */
-export const INFO_KINDS = ['scope', 'credential'] as const;
+/** Per-test reference info: scope entries, credentials and variables. */
+export const INFO_KINDS = ['scope', 'credential', 'variable'] as const;
 export type InfoKind = (typeof INFO_KINDS)[number];
 
 export const test_info = sqliteTable(
@@ -102,12 +104,16 @@ export const test_info = sqliteTable(
 			.notNull()
 			.references(() => tests.id, { onDelete: 'cascade' }),
 		kind: text('kind', { enum: INFO_KINDS }).notNull(),
-		/** scope: url/domain/ip · credential: username */
+		/** scope: url/domain/ip · credential: username · variable: value */
 		value: text('value').notNull(),
 		/** credential password (empty for other kinds) */
 		secret: text('secret').notNull().default(''),
-		/** free text: role, environment, description */
+		/** free text: role, environment, description · variable: name */
 		note: text('note').notNull().default(''),
+		/** variable: the credential (test_info row) it belongs to, if any */
+		user_id: integer('user_id').references((): AnySQLiteColumn => test_info.id, {
+			onDelete: 'set null'
+		}),
 		created_at: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`)
 	},
 	(t) => [index('test_info_test_idx').on(t.test_id)]
